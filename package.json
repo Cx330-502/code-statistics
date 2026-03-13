@@ -1,0 +1,60 @@
+{
+  "name": "code-statistics",
+  "displayName": "Code Statistics",
+  "description": "Show total code lines and per-extension line counts in Explorer.",
+  "version": "0.1.0",
+  "publisher": "Cx330-502",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:codeStatisticsView",
+    "onCommand:codeStatistics.refresh"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "codeStatisticsView",
+          "name": "Code Statistics"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "codeStatistics.refresh",
+        "title": "Code Statistics: Refresh",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "codeStatistics.refresh",
+          "when": "view == codeStatisticsView",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "build": "tsc -p ./",
+    "watch": "tsc -w -p ./",
+    "package": "npx @vscode/vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "ignore": "^7.0.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.14",
+    "@types/vscode": "^1.95.0",
+    "@vscode/vsce": "^3.6.2",
+    "typescript": "^5.8.2"
+  }
+}
