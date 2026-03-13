@@ -4,6 +4,7 @@
   "description": "Show total code lines and per-extension line counts in Explorer.",
   "version": "0.1.0",
   "publisher": "Cx330-502",
+  "icon": "icon.png",
   "license": "MIT",
   "engines": {
     "vscode": "^1.95.0"
