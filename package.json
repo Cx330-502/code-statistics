@@ -2,7 +2,7 @@
   "name": "code-statistics",
   "displayName": "Code Statistics",
   "description": "Show total code lines and per-extension line counts in Explorer.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "Cx330-502",
   "icon": "icon.png",
   "license": "MIT",
