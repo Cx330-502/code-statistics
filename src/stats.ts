@@ -13,8 +13,10 @@ export interface WorkspaceStats {
   byExtension: Map<string, ExtensionStats>;
 }
 
-const DEFAULT_IGNORES = [
+const DEFAULT_IGNORED_DIRS = [
   ".git",
+  ".hg",
+  ".svn",
   "node_modules",
   "dist",
   "build",
@@ -27,11 +29,84 @@ const DEFAULT_IGNORES = [
   ".idea",
   ".vscode",
   "__pycache__",
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+  ".tox",
   ".venv",
   "venv",
   "target",
-  "tmp"
+  "tmp",
+  "temp",
+  ".gradle"
 ];
+
+const DEFAULT_IGNORED_FILE_PATTERNS = [
+  "*.pyc",
+  "*.pyo",
+  "*.pyd",
+  "*.class",
+  "*.o",
+  "*.obj",
+  "*.a",
+  "*.so",
+  "*.dll",
+  "*.dylib",
+  "*.exe",
+  "*.bin",
+  "*.dat",
+  "*.min.js",
+  "*.min.css",
+  "*.lock",
+  "*.log",
+  "*.cache",
+  "*.sqlite",
+  "*.db",
+  "*.map",
+  "*.wasm",
+  "*.zip",
+  "*.tar",
+  "*.gz",
+  "*.7z",
+  "*.rar",
+  "*.jar",
+  "*.war",
+  "*.png",
+  "*.jpg",
+  "*.jpeg",
+  "*.gif",
+  "*.webp",
+  "*.bmp",
+  "*.ico",
+  "*.svgz",
+  "*.mp4",
+  "*.mov",
+  "*.mkv",
+  "*.avi",
+  "*.webm",
+  "*.mp3",
+  "*.wav",
+  "*.flac",
+  "*.ogg",
+  "*.pdf",
+  "*.doc",
+  "*.docx",
+  "*.ppt",
+  "*.pptx",
+  "*.xls",
+  "*.xlsx"
+];
+
+const BINARY_EXTENSIONS = new Set([
+  ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".heic", ".tiff",
+  ".mp4", ".mov", ".mkv", ".avi", ".webm", ".wmv", ".flv",
+  ".mp3", ".wav", ".flac", ".ogg", ".aac", ".m4a",
+  ".zip", ".tar", ".gz", ".7z", ".rar", ".bz2", ".xz",
+  ".exe", ".dll", ".so", ".dylib", ".a", ".o", ".obj", ".class",
+  ".jar", ".war", ".wasm", ".bin", ".dat", ".db", ".sqlite",
+  ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx",
+  ".pyc", ".pyo"
+]);
 
 export async function computeWorkspaceStats(roots: string[]): Promise<WorkspaceStats> {
   const byExtension = new Map<string, ExtensionStats>();
@@ -43,10 +118,10 @@ export async function computeWorkspaceStats(roots: string[]): Promise<WorkspaceS
     await scanDir(root, root, ig, (ext, lines) => {
       totalLines += lines;
       totalFiles += 1;
-      const existing = byExtension.get(ext) ?? { lines: 0, files: 0 };
-      existing.lines += lines;
-      existing.files += 1;
-      byExtension.set(ext, existing);
+      const current = byExtension.get(ext) ?? { lines: 0, files: 0 };
+      current.lines += lines;
+      current.files += 1;
+      byExtension.set(ext, current);
     });
   }
 
@@ -55,11 +130,15 @@ export async function computeWorkspaceStats(roots: string[]): Promise<WorkspaceS
 
 async function createIgnore(root: string): Promise<Ignore> {
   const ig = ignore();
-  for (const dir of DEFAULT_IGNORES) {
+
+  for (const dir of DEFAULT_IGNORED_DIRS) {
     ig.add(`/${dir}`);
     ig.add(`/${dir}/**`);
     ig.add(`**/${dir}`);
     ig.add(`**/${dir}/**`);
+  }
+  for (const pattern of DEFAULT_IGNORED_FILE_PATTERNS) {
+    ig.add(pattern);
   }
 
   try {
@@ -67,7 +146,7 @@ async function createIgnore(root: string): Promise<Ignore> {
     const content = await fs.readFile(gitignorePath, "utf8");
     ig.add(content);
   } catch {
-    // No .gitignore in workspace root.
+    // No root .gitignore, keep defaults.
   }
 
   return ig;
@@ -77,7 +156,7 @@ async function scanDir(
   root: string,
   current: string,
   ig: Ignore,
-  onFile: (ext: string, lines: number) => void
+  onTextFile: (ext: string, lines: number) => void
 ): Promise<void> {
   let entries;
   try {
@@ -94,7 +173,7 @@ async function scanDir(
       if (ig.ignores(`${relPath}/`)) {
         continue;
       }
-      await scanDir(root, absPath, ig, onFile);
+      await scanDir(root, absPath, ig, onTextFile);
       continue;
     }
 
@@ -105,28 +184,58 @@ async function scanDir(
       continue;
     }
 
-    const lines = await countLines(absPath);
+    const ext = normalizeExtension(entry.name);
+    if (BINARY_EXTENSIONS.has(ext)) {
+      continue;
+    }
+
+    const lines = await countTextLines(absPath);
     if (lines === null) {
       continue;
     }
-    const ext = normalizeExtension(entry.name);
-    onFile(ext, lines);
+    onTextFile(ext, lines);
   }
 }
 
-async function countLines(filePath: string): Promise<number | null> {
-  let text: string;
+async function countTextLines(filePath: string): Promise<number | null> {
+  let buf: Buffer;
   try {
-    text = await fs.readFile(filePath, "utf8");
+    buf = await fs.readFile(filePath);
   } catch {
     return null;
   }
 
-  if (text.length === 0) {
+  if (buf.length === 0) {
     return 0;
   }
-  const split = text.split(/\r\n|\r|\n/);
-  return split.length;
+  if (isLikelyBinary(buf)) {
+    return null;
+  }
+
+  let lines = 1;
+  for (let i = 0; i < buf.length; i += 1) {
+    if (buf[i] === 10) {
+      lines += 1;
+    }
+  }
+  return lines;
+}
+
+function isLikelyBinary(buf: Buffer): boolean {
+  const sampleSize = Math.min(buf.length, 4096);
+  let suspicious = 0;
+
+  for (let i = 0; i < sampleSize; i += 1) {
+    const byte = buf[i];
+    if (byte === 0) {
+      return true;
+    }
+    if (byte < 7 || (byte > 14 && byte < 32)) {
+      suspicious += 1;
+    }
+  }
+
+  return suspicious / sampleSize > 0.3;
 }
 
 function normalizeExtension(fileName: string): string {

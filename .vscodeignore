@@ -1,5 +1,6 @@
 src/**
 .vscode/**
+.github/**
 tsconfig.json
 *.vsix
 node_modules/**

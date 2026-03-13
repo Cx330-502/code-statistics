@@ -13,7 +13,10 @@
   ],
   "activationEvents": [
     "onView:codeStatisticsView",
-    "onCommand:codeStatistics.refresh"
+    "onCommand:codeStatistics.refresh",
+    "onCommand:codeStatistics.toggleExtension",
+    "onCommand:codeStatistics.selectAllExtensions",
+    "onCommand:codeStatistics.clearAllExtensions"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -30,6 +33,20 @@
         "command": "codeStatistics.refresh",
         "title": "Code Statistics: Refresh",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "codeStatistics.toggleExtension",
+        "title": "Code Statistics: Toggle Extension"
+      },
+      {
+        "command": "codeStatistics.selectAllExtensions",
+        "title": "Code Statistics: Select All",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "codeStatistics.clearAllExtensions",
+        "title": "Code Statistics: Clear Selection",
+        "icon": "$(clear-all)"
       }
     ],
     "menus": {
@@ -37,7 +54,24 @@
         {
           "command": "codeStatistics.refresh",
           "when": "view == codeStatisticsView",
-          "group": "navigation"
+          "group": "navigation@1"
+        },
+        {
+          "command": "codeStatistics.selectAllExtensions",
+          "when": "view == codeStatisticsView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "codeStatistics.clearAllExtensions",
+          "when": "view == codeStatisticsView",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "codeStatistics.toggleExtension",
+          "when": "view == codeStatisticsView && viewItem == codeStatExt",
+          "group": "inline@1"
         }
       ]
     }
